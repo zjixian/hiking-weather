@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>週末登山天氣評估</title>
+  <style>
+    :root {
+      --paper: #f8f8f6;
+      --bg: #eceee9;
+      --ink: #1f1f1d;
+      --muted: #5f655f;
+      --line: #1f1f1d;
+      --line-soft: #b8beb6;
+      --accent: #d95d0f;
+      --accent-soft: #f3e6dc;
+      --radius: 0;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 36px;
+    }
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 4px 0 14px;
+      border-bottom: 2px solid var(--line);
+      margin-bottom: 16px;
+    }
+    .hero-main { min-width: 0; }
+    .eyebrow {
+      margin: 0 0 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.7rem, 4.5vw, 2.5rem);
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .hero-meta {
+      margin: 2px 0 0;
+      padding-top: 2px;
+      text-align: right;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.8rem;
+      line-height: 1.7;
+      color: #2f332f;
+      flex-shrink: 0;
+    }
+    .hero-meta span { display: block; }
+
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .panel-title {
+      margin: 0 0 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #3b3f3b;
+      letter-spacing: 0.04em;
+    }
+    .search-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 140px;
+      gap: 10px;
+      align-items: end;
+    }
+    .input-wrap { min-width: 0; }
+    .input-wrap label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+      color: #3f433f;
+      font-weight: 700;
+    }
+    #placeInput {
+      width: 100%;
+      height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 0;
+      font-size: 1rem;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+    }
+    #placeInput:focus {
+      outline: 2px solid #1f1f1d;
+      outline-offset: 1px;
+    }
+    #searchBtn {
+      height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 0;
+      background: #1f1f1d;
+      color: #fff;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    #searchBtn:hover { background: #3a3a37; }
+    #searchBtn:active { background: #111; }
+    #searchBtn:disabled {
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      display: none;
+      flex-shrink: 0;
+    }
+    #searchBtn.loading .spinner {
+      display: inline-block;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .quick-row {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding-top: 12px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .quick-label {
+      font-size: 0.8rem;
+      color: #444844;
+      margin-right: 4px;
+      font-weight: 700;
+    }
+    .quick-btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: #222522;
+      padding: 7px 12px;
+      border-radius: 0;
+      font-size: 0.86rem;
+      cursor: pointer;
+      line-height: 1.2;
+      min-width: 56px;
+    }
+    .quick-btn:hover { background: #f2f2ef; }
+    .quick-btn:active { background: #eaeae7; }
+    .quick-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .status {
+      min-height: 1.4em;
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      padding: 0;
+    }
+    .status.error {
+      color: #8a2e14;
+      background: #fbf1ed;
+      border: 1px solid #e7c9be;
+      padding: 10px 12px;
+    }
+    .status.loading { color: #303530; }
+
+    .result { margin-top: 0; }
+    .result-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+      padding: 0 0 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .location-line {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #1f1f1d;
+    }
+    .meta-line {
+      margin: 0;
+      color: #555a55;
+      font-size: 0.8rem;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      text-align: right;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      padding: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .card-top {
+      padding: 14px 14px 12px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .date-block { min-width: 0; }
+    .day-label {
+      margin: 0 0 4px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #1f1f1d;
+      line-height: 1.2;
+    }
+    .date-line {
+      margin: 0;
+      font-size: 0.82rem;
+      color: #4f554f;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      line-height: 1.5;
+    }
+    .badge {
+      display: inline-block;
+      padding: 8px 10px;
+      border-radius: 0;
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1.2;
+      border: 2px solid var(--line);
+      background: #fff;
+      color: #1f1f1d;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge.ok {
+      background: #fff;
+      color: #1f1f1d;
+      border-color: #1f1f1d;
+    }
+    .badge.bad {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .reason {
+      margin: 0;
+      font-size: 0.8rem;
+      color: #6a4a3e;
+      line-height: 1.6;
+      min-height: 1.3em;
+    }
+    .reason.ok {
+      color: #555a55;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin: 0;
+      border-bottom: 1px solid var(--line-soft);
+      background: #fff;
+    }
+    .stat {
+      min-width: 0;
+      padding: 10px 10px 9px;
+      border-right: 1px solid #d5d9d3;
+    }
+    .stat:last-child { border-right: none; }
+    .stat-label {
+      font-size: 0.72rem;
+      color: #5a5f5a;
+      margin-bottom: 6px;
+      line-height: 1.4;
+      text-align: left;
+    }
+    .stat-value {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #1f1f1d;
+      line-height: 1.35;
+      word-break: break-word;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-block { padding: 12px 14px 14px; }
+    .chart-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #2d312d;
+      margin: 0 0 10px;
+    }
+    .chart-wrap {
+      position: relative;
+      padding-top: 8px;
+    }
+    .chart {
+      height: 168px;
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      padding: 0 2px;
+      position: relative;
+      border-bottom: 1px solid #8a8f89;
+      background:
+        linear-gradient(to top, transparent 0, transparent calc(25% - 1px), #d8dcd6 calc(25% - 1px), #d8dcd6 25%, transparent 25%),
+        linear-gradient(to top, transparent 0, transparent calc(50% - 1px), #e2e5e0 calc(50% - 1px), #e2e5e0 50%, transparent 50%),
+        linear-gradient(to top, transparent 0, transparent calc(75% - 1px), #e2e5e0 calc(75% - 1px), #e2e5e0 75%, transparent 75%);
+    }
+    .threshold-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 30%;
+      border-top: 1px dashed #8d4a2a;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .threshold-label {
+      position: absolute;
+      right: 0;
+      bottom: calc(30% + 4px);
+      font-size: 0.7rem;
+      color: #8d4a2a;
+      background: var(--paper);
+      padding: 0 3px;
+      z-index: 3;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    .bar-col {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+    }
+    .bar {
+      width: 100%;
+      max-width: 28px;
+      height: 0%;
+      min-height: 0;
+      background: #1f1f1d;
+      border-radius: 0;
+      transition: height 0.35s linear;
+      position: relative;
+    }
+    .bar.over { background: var(--accent); }
+    .bar:hover { opacity: 0.88; }
+    .bar-value {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.64rem;
+      color: #5e645e;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.15s linear;
+      pointer-events: none;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    .bar:hover .bar-value,
+    .bar:focus .bar-value,
+    .bar.show-value .bar-value { opacity: 1; }
+    .bar-labels {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 0 2px;
+    }
+    .bar-labels span {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+      font-size: 0.72rem;
+      color: #5e645e;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      min-height: 1em;
+    }
+
+    .conclusion {
+      margin-top: 14px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-left: 6px solid var(--accent);
+      padding: 14px 14px 14px 12px;
+      color: #1f1f1d;
+      font-size: 0.96rem;
+      font-weight: 700;
+      line-height: 1.7;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .conclusion-mark {
+      width: 10px;
+      height: 10px;
+      background: var(--accent);
+      flex: 0 0 auto;
+      margin-top: 0.45em;
+    }
+    .conclusion-text { min-width: 0; }
+    .footer-note {
+      margin-top: 12px;
+      color: #666b66;
+      font-size: 0.76rem;
+      text-align: left;
+    }
+
+    @media (max-width: 760px) {
+      .hero {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      .hero-meta { text-align: left; }
+      .search-row { grid-template-columns: 1fr; }
+      #searchBtn { width: 100%; }
+      .cards { grid-template-columns: 1fr; }
+      .result-head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .meta-line { text-align: left; }
+    }
+    @media (max-width: 460px) {
+      .app { padding: 14px 12px 28px; }
+      .panel { padding: 12px; }
+      .card-head { flex-direction: column; align-items: flex-start; }
+      .stats { grid-template-columns: 1fr; }
+      .stat {
+        border-right: none;
+        border-bottom: 1px solid #d5d9d3;
+      }
+      .stat:last-child { border-bottom: none; }
+      .chart { height: 152px; gap: 4px; }
+      .bar-labels { gap: 4px; }
+      .bar-value { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hero">
+      <div class="hero-main">
+        <h1>週末登山天氣評估</h1>
+      </div>
+      <div class="hero-meta" aria-label="評估條件">
+        <span>評估時段 06:00–17:00</span>
+        <span>門檻：降雨機率 ≤30%</span>
+        <span>風速 &lt;39.6 km/h（約 11 m/s）</span>
+        <span>氣溫 10–30°C</span>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="查詢地點">
+      <p class="panel-title">地點查詢</p>
+      <div class="search-row">
+        <div class="input-wrap">
+          <label for="placeInput">地名</label>
+          <input id="placeInput" type="text" value="北投" placeholder="輸入台灣地名，例如：北投" autocomplete="off">
+        </div>
+        <button id="searchBtn" type="button" aria-label="查詢天氣">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-text">查詢</span>
+        </button>
+      </div>
+      <div class="quick-row" aria-label="常用地點">
+        <span class="quick-label">常用地點</span>
+        <button type="button" class="quick-btn" data-place="北投">北投</button>
+        <button type="button" class="quick-btn" data-place="烏來">烏來</button>
+        <button type="button" class="quick-btn" data-place="三峽">三峽</button>
+        <button type="button" class="quick-btn" data-place="貓空">貓空</button>
+        <button type="button" class="quick-btn" data-place="滿月圓">滿月圓</button>
+      </div>
+      <div id="status" class="status" aria-live="polite"></div>
+    </section>
+
+    <section id="result" class="result" aria-live="polite"></section>
+    <p class="footer-note">資料來源：地名：OpenStreetMap；天氣：Open-Meteo（僅供參考，出發前請再確認最新天氣）</p>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const GEOCODING_URL = 'https://nominatim.openstreetmap.org/search';
+      const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+
+      // 常用地點內建座標（避免地名資料庫查不到時無法查詢）
+      const QUICK_PLACES = {
+        '北投': { name: '北投', city: '新北市', lat: 25.18043, lon: 121.44976 },
+        '烏來': { name: '烏來', city: '新北市', lat: 24.86397, lon: 121.55133 },
+        '三峽': { name: '三峽', city: '新北市', lat: 24.93448, lon: 121.37139 },
+        '貓空': { name: '貓空', city: '台北市', lat: 24.96800, lon: 121.58800 },
+        '滿月圓': { name: '滿月圓', city: '新北市', lat: 24.81800, lon: 121.44600 }
+      };
+
+      function formatNominatimDisplayName(displayName) {
+        const parts = String(displayName || '')
+          .split(',')
+          .map(function (part) { return part.trim(); })
+          .filter(function (part) { return part.length > 0; });
+        if (parts.length === 0) return '';
+        return parts.slice(0, 2).join(', ');
+      }
+
+      const placeInput = document.getElementById('placeInput');
+      const searchBtn = document.getElementById('searchBtn');
+      const statusEl = document.getElementById('status');
+      const resultEl = document.getElementById('result');
+      const quickBtns = Array.prototype.slice.call(document.querySelectorAll('.quick-btn'));
+
+      function setStatus(message, type) {
+        statusEl.textContent = message || '';
+        statusEl.className = 'status' + (type ? ' ' + type : '');
+      }
+
+      function clearResult() {
+        resultEl.innerHTML = '';
+      }
+
+      function setLoading(isLoading) {
+        searchBtn.disabled = isLoading;
+        searchBtn.classList.toggle('loading', isLoading);
+        searchBtn.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+      }
+
+      function setActiveQuickButton(placeName) {
+        quickBtns.forEach(function (btn) {
+          const name = (btn.getAttribute('data-place') || '').trim();
+          btn.classList.toggle('active', !!placeName && name === placeName);
+        });
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function formatDateISO(date) {
+        const y = date.getFullYear();
+        const m = pad2(date.getMonth() + 1);
+        const d = pad2(date.getDate());
+        return y + '-' + m + '-' + d;
+      }
+
+      function getWeekdayLabel(date) {
+        const labels = ['日', '一', '二', '三', '四', '五', '六'];
+        return '週' + labels[date.getDay()];
+      }
+
+      function getUpcomingWeekend(baseDate) {
+        const today = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+        const day = today.getDay(); // 0 Sun ... 6 Sat
+        let saturday;
+        if (day === 6) {
+          saturday = new Date(today);
+        } else if (day === 0) {
+          saturday = new Date(today);
+          saturday.setDate(today.getDate() - 1);
+        } else {
+          saturday = new Date(today);
+          saturday.setDate(today.getDate() + (6 - day));
+        }
+        const sunday = new Date(saturday);
+        sunday.setDate(saturday.getDate() + 1);
+        return { saturday: saturday, sunday: sunday };
+      }
+
+      function formatLocationLabel(location) {
+        const name = String(location.displayName || location.name || '未知地點');
+        const city = location.city || '';
+
+        // 內建快捷地點：顯示「名稱（縣市）」
+        if (location._source === 'preset' && city) {
+          return name + '（' + city + '）';
+        }
+
+        // Nominatim：displayName 已是前兩段（例如「墾丁, 恆春鎮」）
+        return name;
+      }
+
+      async function fetchJson(url, params, options) {
+        const query = new URLSearchParams();
+        Object.keys(params).forEach(key => {
+          query.append(key, String(params[key]));
+        });
+        const resp = await fetch(url + '?' + query.toString(), Object.assign({
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        }, options || {}));
+        if (!resp.ok) {
+          throw new Error('HTTP_' + resp.status);
+        }
+        return await resp.json();
+      }
+
+      async function searchLocationOnce(name) {
+        const data = await fetchJson(GEOCODING_URL, {
+          q: name + ',台灣',
+          format: 'json',
+          limit: 1,
+          'accept-language': 'zh-TW'
+        });
+        const results = Array.isArray(data) ? data : [];
+        const first = results[0];
+        if (!first) {
+          return { selected: null, hasAny: false };
+        }
+
+        const lat = Number(first.lat);
+        const lon = Number(first.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          return { selected: null, hasAny: true };
+        }
+
+        return {
+          selected: {
+            name: name,
+            displayName: formatNominatimDisplayName(first.display_name),
+            latitude: lat,
+            longitude: lon,
+            _source: 'nominatim'
+          },
+          hasAny: true
+        };
+      }
+
+      async function searchLocation(name) {
+        const tried = [];
+        const candidates = [name];
+        const suffixes = ['鎮', '鄉', '區', '市', '縣'];
+
+        suffixes.forEach(function (suffix) {
+          if (!name.endsWith(suffix)) {
+            candidates.push(name + suffix);
+          }
+        });
+
+        for (let i = 0; i < candidates.length; i++) {
+          const candidate = candidates[i];
+          if (tried.indexOf(candidate) !== -1) continue;
+          tried.push(candidate);
+
+          const result = await searchLocationOnce(candidate);
+          if (result.selected) {
+            return {
+              selected: result.selected,
+              hasAny: true,
+              matchedName: candidate,
+              tried: tried
+            };
+          }
+        }
+
+        return {
+          selected: null,
+          hasAny: tried.length > 0,
+          matchedName: '',
+          tried: tried
+        };
+      }
+
+      async function fetchForecast(lat, lon, startDate, endDate) {
+        return await fetchJson(FORECAST_URL, {
+          latitude: lat,
+          longitude: lon,
+          hourly: 'temperature_2m,precipitation_probability,wind_speed_10m',
+          timezone: 'Asia/Taipei',
+          start_date: startDate,
+          end_date: endDate
+        });
+      }
+
+      function parseHourlyRows(weatherData) {
+        const hourly = weatherData && weatherData.hourly ? weatherData.hourly : {};
+        const times = Array.isArray(hourly.time) ? hourly.time : [];
+        const temps = Array.isArray(hourly.temperature_2m) ? hourly.temperature_2m : [];
+        const rains = Array.isArray(hourly.precipitation_probability) ? hourly.precipitation_probability : [];
+        const winds = Array.isArray(hourly.wind_speed_10m) ? hourly.wind_speed_10m : [];
+        const rows = [];
+
+        for (let i = 0; i < times.length; i++) {
+          if (i >= temps.length || i >= rains.length || i >= winds.length) continue;
+          const t = String(times[i]);
+          const m = t.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/);
+          if (!m) continue;
+          const dateStr = m[1];
+          const hour = Number(m[2]);
+          const temp = temps[i];
+          const rain = rains[i];
+          const wind = winds[i];
+          if (temp === null || rain === null || wind === null || temp === undefined || rain === undefined || wind === undefined) continue;
+          const tempNum = Number(temp);
+          const rainNum = Number(rain);
+          const windNum = Number(wind);
+          if (!Number.isFinite(tempNum) || !Number.isFinite(rainNum) || !Number.isFinite(windNum)) continue;
+          rows.push({
+            time: t,
+            date: dateStr,
+            hour: hour,
+            temp: tempNum,
+            rain: rainNum,
+            wind: windNum
+          });
+        }
+        return rows;
+      }
+
+      function filterDaytimeRows(rows, dateStr) {
+        return rows.filter(r => r.date === dateStr && r.hour >= 6 && r.hour <= 17);
+      }
+
+      function worstBy(rows, key, mode) {
+        if (!rows.length) return null;
+        let best = rows[0];
+        for (let i = 1; i < rows.length; i++) {
+          if (mode === 'max' && rows[i][key] > best[key]) best = rows[i];
+          if (mode === 'min' && rows[i][key] < best[key]) best = rows[i];
+        }
+        return best;
+      }
+
+      function evaluateDay(rows) {
+        if (!rows.length) {
+          return {
+            ok: false,
+            reasons: ['缺少 06:00–17:00 的預報資料，無法判定'],
+            rainMin: null,
+            rainMax: null,
+            tempMin: null,
+            tempMax: null,
+            windMax: null,
+            hourly: []
+          };
+        }
+
+        const rainValues = rows.map(r => r.rain);
+        const tempValues = rows.map(r => r.temp);
+        const windValues = rows.map(r => r.wind);
+        const rainMin = Math.min.apply(null, rainValues);
+        const rainMax = Math.max.apply(null, rainValues);
+        const tempMin = Math.min.apply(null, tempValues);
+        const tempMax = Math.max.apply(null, tempValues);
+        const windMax = Math.max.apply(null, windValues);
+        const reasons = [];
+
+        if (rainMax > 30) {
+          const worst = worstBy(rows, 'rain', 'max');
+          if (worst) reasons.push('降雨機率 ' + pad2(worst.hour) + ':00 達 ' + Math.round(worst.rain) + '% 最嚴重');
+        }
+        if (windMax >= 39.6) {
+          const worst = worstBy(rows, 'wind', 'max');
+          if (worst) reasons.push('風速 ' + pad2(worst.hour) + ':00 達 ' + worst.wind.toFixed(1) + ' km/h 最嚴重');
+        }
+        if (tempMin < 10 || tempMax > 30) {
+          let worstTempRow = null;
+          let worstDeviation = -1;
+          let worstKind = '';
+          for (const r of rows) {
+            if (r.temp < 10) {
+              const dev = 10 - r.temp;
+              if (dev > worstDeviation) { worstDeviation = dev; worstTempRow = r; worstKind = 'cold'; }
+            }
+            if (r.temp > 30) {
+              const dev = r.temp - 30;
+              if (dev > worstDeviation) { worstDeviation = dev; worstTempRow = r; worstKind = 'hot'; }
+            }
+          }
+          if (worstTempRow) {
+            if (worstKind === 'cold') {
+              reasons.push('氣溫 ' + pad2(worstTempRow.hour) + ':00 降至 ' + worstTempRow.temp.toFixed(1) + '°C 最嚴重');
+            } else {
+              reasons.push('氣溫 ' + pad2(worstTempRow.hour) + ':00 升至 ' + worstTempRow.temp.toFixed(1) + '°C 最嚴重');
+            }
+          }
+        }
+
+        return {
+          ok: reasons.length === 0,
+          reasons: reasons,
+          rainMin: rainMin,
+          rainMax: rainMax,
+          tempMin: tempMin,
+          tempMax: tempMax,
+          windMax: windMax,
+          hourly: rows.slice().sort((a, b) => a.hour - b.hour)
+        };
+      }
+
+      function buildConclusion(satEval, sunEval, satDateStr, sunDateStr) {
+        if (satEval.ok && sunEval.ok) {
+          return '結論：週六、週日都適合登山，可依行程安排擇日出發。';
+        }
+        if (satEval.ok) {
+          return '結論：建議週六（' + satDateStr + '）去登山，週日條件不佳。';
+        }
+        if (sunEval.ok) {
+          return '結論：建議週日（' + sunDateStr + '）去登山，週六條件不佳。';
+        }
+        return '結論：兩天都不適合登山，建議改河濱晨跑。';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function buildHourlyMap(rows) {
+        const map = {};
+        (rows || []).forEach(row => { map[row.hour] = row; });
+        return map;
+      }
+
+      function renderChart(rows) {
+        const map = buildHourlyMap(rows);
+        const hours = [];
+        for (let h = 6; h <= 17; h++) hours.push(h);
+        const labelsToShow = { 6: '06', 9: '09', 12: '12', 15: '15', 17: '17' };
+
+        const barsHtml = hours.map(hour => {
+          const row = map[hour];
+          const rain = row ? row.rain : 0;
+          const safeRain = Math.max(0, Math.min(100, rain));
+          const overClass = rain > 30 ? ' over' : '';
+          const title = pad2(hour) + ':00 降雨機率 ' + (row ? Math.round(rain) + '%' : '無資料');
+          return '' +
+            '<div class="bar-col">' +
+              '<div class="bar' + overClass + '" data-height="' + safeRain.toFixed(1) + '" title="' + escapeHtml(title) + '" aria-label="' + escapeHtml(title) + '" role="img">' +
+                '<span class="bar-value">' + (row ? Math.round(rain) + '%' : '--') + '</span>' +
+              '</div>' +
+            '</div>';
+        }).join('');
+
+        const labelsHtml = hours.map(hour => {
+          return '<span>' + (labelsToShow[hour] ? labelsToShow[hour] : '') + '</span>';
+        }).join('');
+
+        return '' +
+          '<div class="chart-block">' +
+            '<p class="chart-title">06:00–17:00 逐小時降雨機率</p>' +
+            '<div class="chart-wrap">' +
+              '<div class="threshold-label">30%</div>' +
+              '<div class="chart">' +
+                '<div class="threshold-line" aria-hidden="true"></div>' +
+                barsHtml +
+              '</div>' +
+              '<div class="bar-labels" aria-hidden="true">' + labelsHtml + '</div>' +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderCard(label, dateObj, evaluation) {
+        const dateStr = formatDateISO(dateObj);
+        const weekday = getWeekdayLabel(dateObj);
+        const badgeClass = evaluation.ok ? 'ok' : 'bad';
+        const badgeText = evaluation.ok ? '適合登山' : '不適合';
+        const reasonText = (!evaluation.ok && evaluation.reasons && evaluation.reasons.length)
+          ? evaluation.reasons.join('；')
+          : '條件符合門檻，可正常安排。';
+        const reasonClass = evaluation.ok ? 'reason ok' : 'reason';
+
+        const hasStats = evaluation.rainMin !== null;
+        const rainRange = hasStats ? (Math.round(evaluation.rainMin) + '~' + Math.round(evaluation.rainMax) + '%') : '無資料';
+        const tempRange = hasStats ? (evaluation.tempMin.toFixed(1) + '~' + evaluation.tempMax.toFixed(1) + '°C') : '無資料';
+        const windMax = hasStats ? (evaluation.windMax.toFixed(1) + ' km/h') : '無資料';
+
+        return '' +
+          '<article class="card">' +
+            '<div class="card-top">' +
+              '<div class="card-head">' +
+                '<div class="date-block">' +
+                  '<p class="day-label">' + escapeHtml(label) + ' 紀錄</p>' +
+                  '<p class="date-line">' + escapeHtml(dateStr) + '（' + escapeHtml(weekday.replace('週','')) + '）</p>' +
+                '</div>' +
+                '<div class="badge ' + badgeClass + '">' + badgeText + '</div>' +
+              '</div>' +
+              '<p class="' + reasonClass + '">' + escapeHtml(reasonText) + '</p>' +
+            '</div>' +
+            '<div class="stats">' +
+              '<div class="stat">' +
+                '<div class="stat-label">降雨機率範圍</div>' +
+                '<div class="stat-value">' + escapeHtml(rainRange) + '</div>' +
+              '</div>' +
+              '<div class="stat">' +
+                '<div class="stat-label">氣溫範圍</div>' +
+                '<div class="stat-value">' + escapeHtml(tempRange) + '</div>' +
+              '</div>' +
+              '<div class="stat">' +
+                '<div class="stat-label">最大風速</div>' +
+                '<div class="stat-value">' + escapeHtml(windMax) + '</div>' +
+              '</div>' +
+            '</div>' +
+            renderChart(evaluation.hourly) +
+          '</article>';
+      }
+
+      function animateBars() {
+        const bars = Array.prototype.slice.call(resultEl.querySelectorAll('.bar[data-height]'));
+
+        bars.forEach(bar => {
+          bar.style.height = '0%';
+        });
+
+        requestAnimationFrame(function () {
+          bars.forEach(bar => {
+            bar.style.height = bar.getAttribute('data-height') + '%';
+          });
+        });
+      }
+
+      function renderResult(location, satDate, sunDate, satEval, sunEval) {
+        const satDateStr = formatDateISO(satDate);
+        const sunDateStr = formatDateISO(sunDate);
+        const conclusion = buildConclusion(satEval, sunEval, satDateStr, sunDateStr);
+
+        resultEl.innerHTML = '' +
+          '<div class="result-head">' +
+            '<p class="location-line">地點：' + escapeHtml(formatLocationLabel(location)) + '</p>' +
+            '<p class="meta-line">評估時段 06:00–17:00 / 週末兩日</p>' +
+          '</div>' +
+          '<div class="cards">' +
+            renderCard('週六', satDate, satEval) +
+            renderCard('週日', sunDate, sunEval) +
+          '</div>' +
+          '<div class="conclusion">' +
+            '<span class="conclusion-mark" aria-hidden="true"></span>' +
+            '<div class="conclusion-text">' + escapeHtml(conclusion) + '</div>' +
+          '</div>';
+
+        animateBars();
+      }
+
+      function getFriendlyErrorMessage(error) {
+        const msg = String(error && error.message ? error.message : error || '');
+        if (msg.indexOf('HTTP_') === 0) {
+          const code = msg.replace('HTTP_', '');
+          return '天氣服務回應異常（HTTP ' + code + '），請稍後再試。';
+        }
+        if (error && (error.name === 'TypeError' || /Failed to fetch|NetworkError|Load failed/i.test(msg))) {
+          return '網路連線失敗，請檢查網路狀態後再試一次。';
+        }
+        if (/timeout|逾時/i.test(msg)) {
+          return '連線逾時，請稍後再試。';
+        }
+        return '查詢時發生錯誤，請稍後再試。';
+      }
+
+      async function runForecastForLocation(location) {
+        const lat = location.latitude;
+        const lon = location.longitude;
+        if (lat === null || lat === undefined || lon === null || lon === undefined) {
+          throw new Error('MISSING_COORDS');
+        }
+
+        const weekend = getUpcomingWeekend(new Date());
+        const satDateStr = formatDateISO(weekend.saturday);
+        const sunDateStr = formatDateISO(weekend.sunday);
+
+        const weatherData = await fetchForecast(lat, lon, satDateStr, sunDateStr);
+        const rows = parseHourlyRows(weatherData);
+        const satRows = filterDaytimeRows(rows, satDateStr);
+        const sunRows = filterDaytimeRows(rows, sunDateStr);
+        const satEval = evaluateDay(satRows);
+        const sunEval = evaluateDay(sunRows);
+
+        renderResult(location, weekend.saturday, weekend.sunday, satEval, sunEval);
+        setStatus('', '');
+      }
+
+      async function handleSearch() {
+        const query = placeInput.value.trim();
+        clearResult();
+
+        if (!query) {
+          setStatus('請輸入要查詢的地名。', 'error');
+          placeInput.focus();
+          return;
+        }
+
+        setLoading(true);
+        setStatus('查詢中…', 'loading');
+
+        try {
+          // 手動輸入：使用 Nominatim（OSM）查地名，查不到才顯示錯誤
+          const locResult = await searchLocation(query);
+          if (!locResult.selected) {
+            setStatus('查無「' + query + '」，可試試完整行政區名（例如恆春鎮）或用常用地點。', 'error');
+            return;
+          }
+
+          const location = locResult.selected;
+          setActiveQuickButton(QUICK_PLACES[query] ? query : '');
+          await runForecastForLocation(location);
+        } catch (error) {
+          if (error && error.message === 'MISSING_COORDS') {
+            setStatus('無法取得該地點的經緯度資訊，請稍後再試。', 'error');
+          } else {
+            setStatus(getFriendlyErrorMessage(error), 'error');
+          }
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function handleQuickPlace(placeKey) {
+        const preset = QUICK_PLACES[placeKey];
+        if (!preset) {
+          // Fallback：若沒有內建座標，退回一般搜尋
+          placeInput.value = placeKey;
+          setActiveQuickButton('');
+          await handleSearch();
+          return;
+        }
+
+        clearResult();
+        placeInput.value = preset.name;
+        setActiveQuickButton(preset.name);
+        setLoading(true);
+        setStatus('查詢中…', 'loading');
+
+        try {
+          const location = {
+            name: preset.name,
+            city: preset.city,
+            latitude: preset.lat,
+            longitude: preset.lon,
+            _source: 'preset'
+          };
+          await runForecastForLocation(location);
+        } catch (error) {
+          if (error && error.message === 'MISSING_COORDS') {
+            setStatus('無法取得該地點的經緯度資訊，請稍後再試。', 'error');
+          } else {
+            setStatus(getFriendlyErrorMessage(error), 'error');
+          }
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      searchBtn.addEventListener('click', handleSearch);
+      placeInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          handleSearch();
+        }
+      });
+      placeInput.addEventListener('input', function () {
+        const current = placeInput.value.trim();
+        setActiveQuickButton(QUICK_PLACES[current] ? current : '');
+      });
+
+      quickBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const place = (btn.getAttribute('data-place') || btn.textContent || '').trim();
+          handleQuickPlace(place);
+        });
+      });
+
+      setActiveQuickButton(placeInput.value.trim());
+      placeInput.focus();
+      placeInput.select();
+    })();
+  </script>
+</body>
+</html>
